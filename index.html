@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="description" content="Screw & Sort Master — Physics-powered 3D sorting game with AI adaptive difficulty">
+    <meta name="theme-color" content="#050510">
+    <title>🔩 Screw &amp; Sort Master</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔩</text></svg>">
+    <link rel="stylesheet" href="style.css">
+    <!-- Preconnect for Google Fonts (loaded in CSS) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+</head>
+
+<body>
+
+    <!-- ================================================================
+         CANVAS LAYERS
+         ================================================================ -->
+    <canvas id="game-canvas"></canvas>
+    <canvas id="particle-canvas"></canvas>
+
+    <!-- ================================================================
+         HUD — TOP CENTER  (Score · Combo · Level)
+         ================================================================ -->
+    <div id="hud">
+        <div class="panel" id="score-panel">
+            <div class="stat-label">Score</div>
+            <div id="score" class="stat-value neon-cyan">0</div>
+        </div>
+
+        <div class="panel" id="combo-panel">
+            <div class="stat-label">Combo</div>
+            <div id="combo" class="stat-value neon-pink">x1</div>
+        </div>
+
+        <div class="panel" id="level-panel">
+            <div class="stat-label">Level</div>
+            <div id="level" class="stat-value neon-blue">1</div>
+        </div>
+    </div>
+
+    <!-- ================================================================
+         ENERGY BAR — TOP LEFT
+         ================================================================ -->
+    <div id="energy-bar-container" class="panel">
+        <div class="stat-label">⚡ Energy</div>
+        <div id="energy-bar">
+            <div id="energy-fill"></div>
+        </div>
+        <div id="energy-count">10 / 10</div>
+    </div>
+
+    <!-- ================================================================
+         TIMER — TOP RIGHT
+         ================================================================ -->
+    <div id="timer-panel" class="panel">
+        <div class="stat-label">Time</div>
+        <div id="timer" class="stat-value neon-cyan">60</div>
+    </div>
+
+    <!-- ================================================================
+         AI GAME MASTER COMMENT
+         ================================================================ -->
+    <div id="ai-comment" class="panel">
+        <div id="ai-text">🤖 Game Master is watching…</div>
+    </div>
+
+    <!-- ================================================================
+         SORT BOXES — BOTTOM
+         ================================================================ -->
+    <div id="sort-boxes">
+        <div class="sort-box" id="box-red" data-color="red">
+            <div class="box-label" style="color:#ff0044;">🔴 RED</div>
+            <div class="box-count" id="count-red">0</div>
+        </div>
+        <div class="sort-box" id="box-blue" data-color="blue">
+            <div class="box-label" style="color:#00aaff;">🔵 BLUE</div>
+            <div class="box-count" id="count-blue">0</div>
+        </div>
+        <div class="sort-box" id="box-green" data-color="green">
+            <div class="box-label" style="color:#00ff88;">🟢 GREEN</div>
+            <div class="box-count" id="count-green">0</div>
+        </div>
+        <div class="sort-box" id="box-yellow" data-color="yellow">
+            <div class="box-label" style="color:#ffdd00;">🟡 YELLOW</div>
+            <div class="box-count" id="count-yellow">0</div>
+        </div>
+    </div>
+
+    <!-- ================================================================
+         FLOAT NOTIFICATION (combo pop, near-miss, level-up)
+         ================================================================ -->
+    <div id="float-notification" aria-live="assertive"></div>
+
+    <!-- ================================================================
+         START OVERLAY
+         ================================================================ -->
+    <div id="start-overlay" class="overlay">
+        <div id="start-panel" class="overlay-panel">
+                <h1 class="neon-cyan">🔩 SCREW &amp; SORT</h1>
+                <h2 class="neon-pink">MASTER</h2>
+                <p class="subtitle">Trie les vis avant qu'elles s'échappent&nbsp;!</p>
+    
+                <!-- ── Vision 2030 — Game Mode Selector ── -->
+                <div id="mode-selector">
+                    <div class="mode-label">SELECT MODE</div>
+                    <div class="mode-btns">
+                        <button class="mode-btn" data-mode="zen"
+                                onclick="selectMode('zen')">
+                            🌿<span>ZEN</span>
+                        </button>
+                        <button class="mode-btn active" data-mode="normal"
+                                onclick="selectMode('normal')">
+                            ⚡<span>NORMAL</span>
+                        </button>
+                        <button class="mode-btn" data-mode="adrenaline"
+                                onclick="selectMode('adrenaline')">
+                            🔥<span>ADRÉNALINE</span>
+                        </button>
+                    </div>
+                </div>
+    
+                <button class="btn" onclick="startGame()">▶ &nbsp; PLAY NOW</button>
+    
+                <div class="meta-info">
+                    Vision 2030 &nbsp;•&nbsp; AI-Adaptive &nbsp;•&nbsp; Physics 3D
+                </div>
+            </div>
+    </div>
+
+    <!-- ================================================================
+         GAME-OVER OVERLAY — Full recap screen
+         ================================================================ -->
+    <div id="result-overlay" class="overlay" style="display:none;">
+        <div id="result-panel" class="overlay-panel">
+            <h1 class="neon-red" id="result-title">⏱ TIME'S UP!</h1>
+
+            <!-- Primary stats -->
+            <div class="result-stats">
+                <div>🏆 Score Final &nbsp;→&nbsp;
+                    <span id="final-score" class="neon-cyan">0</span></div>
+                <div>🔥 Meilleur Combo &nbsp;→&nbsp;
+                    <span id="final-combo" class="neon-pink">×1</span></div>
+                <div>🎯 Précision &nbsp;→&nbsp;
+                    <span id="final-accuracy" class="neon-blue">0 %</span></div>
+            </div>
+
+            <!-- Extended stats row -->
+            <div class="result-stats result-stats-secondary">
+                <div>⬆ Niveau atteint &nbsp;→&nbsp;
+                    <span id="final-level" class="neon-yellow">1</span></div>
+                <div>🔩 Vis triées &nbsp;→&nbsp;
+                    <span id="final-sorted" class="neon-green">0</span></div>
+                <div>😱 Near-misses &nbsp;→&nbsp;
+                    <span id="final-near-miss" class="neon-red">0</span></div>
+            </div>
+
+            <!-- Color breakdown -->
+            <div class="color-breakdown">
+                <div class="cb-item cb-red">
+                    🔴 <span id="final-count-red">0</span>
+                </div>
+                <div class="cb-item cb-blue">
+                    🔵 <span id="final-count-blue">0</span>
+                </div>
+                <div class="cb-item cb-green">
+                    🟢 <span id="final-count-green">0</span>
+                </div>
+                <div class="cb-item cb-yellow">
+                    🟡 <span id="final-count-yellow">0</span>
+                </div>
+            </div>
+
+            <!-- AI Game Master final verdict -->
+            <div id="final-ai-comment" class="final-ai-text">🤖 …</div>
+
+            <div>
+                <button class="btn"        id="restart-btn"  onclick="restartGame()">🔄 &nbsp; REJOUER</button>
+                <button class="btn btn-ad" id="energy-btn"   onclick="watchAd()">📺 &nbsp; PUB (+5 ⚡)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================================================================
+         SCRIPTS  (Three.js → post-processing → Cannon.js → game logic)
+         SRI hashes intentionally omitted — hash mismatches silently block
+         script load and produce a black canvas with no JS errors in console.
+         ================================================================ -->
+
+    <!-- Three.js r134 core -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+
+    <!-- Three.js r134 post-processing — Bloom (UnrealBloomPass) -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.134.0/examples/js/shaders/CopyShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.134.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.134.0/examples/js/postprocessing/EffectComposer.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.134.0/examples/js/postprocessing/RenderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.134.0/examples/js/postprocessing/ShaderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.134.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+
+    <!-- Cannon.js 0.6.2 physics -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.6.2/cannon.min.js"></script>
+
+    <!-- Game engine v3 — cache-busted so browser always fetches latest -->
+    <script src="game.js?v=3"></script>
+
+</body>
+</html>
